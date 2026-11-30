@@ -1,154 +1,379 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Мессенджер</title>
-    <script src="https://cloudflare.com"></script>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 0; display: flex; height: 100vh; background: #dadbd3; }
-        .sidebar { width: 32%; max-width: 380px; background: white; border-right: 1px solid #ddd; display: flex; flex-direction: column; }
-        .my-profile { background: #075e54; color: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; }
-        .search-box { padding: 10px; background: #f6f6f6; border-bottom: 1px solid #ddd; }
-        .search-box input { width: 100%; padding: 8px 12px; border: none; border-radius: 20px; box-sizing: border-box; outline: none; }
-        .user-list { flex: 1; overflow-y: auto; }
-        .user-item { padding: 15px; border-bottom: 1px solid #f0f0f0; cursor: pointer; display: flex; align-items: center; gap: 12px; }
-        .user-item:hover, .user-item.active { background: #ebebeb; }
-        .avatar { width: 45px; height: 45px; background: #128c7e; color: white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 18px; flex-shrink: 0; }
-        
-        .chat-area { flex: 1; display: flex; flex-direction: column; background: #e5ddd5; }
-        .chat-header { background: #075e54; color: white; padding: 15px 20px; font-weight: bold; display: flex; align-items: center; gap: 15px; min-height: 25px; }
-        .messages-box { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-        .msg { padding: 10px 15px; border-radius: 10px; max-width: 65%; position: relative; font-size: 15px; word-wrap: break-word; }
-        .msg.mine { background: #dcf8c6; align-self: flex-end; }
-        .msg.theirs { background: white; align-self: flex-start; }
-        .msg-time { font-size: 10px; color: #777; text-align: right; margin-top: 4px; }
-        .input-area { padding: 10px; background: #f0f0f0; display: flex; gap: 10px; }
-        .input-area input { flex: 1; padding: 12px 15px; border: none; border-radius: 25px; outline: none; font-size: 15px; }
-        .input-area button { background: #128c7e; color: white; border: none; padding: 0 25px; border-radius: 25px; cursor: pointer; font-weight: bold; }
-        .empty-state { margin: auto; color: #666; font-size: 18px; text-align: center; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>FishChat</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐟</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Nunito:wght@800&display=swap" rel="stylesheet">
+<style>
+  :root, html.dark {
+    --bg: #0a0a0c; --sidebar-bg: rgba(13, 59, 102, 0.85); --panel-bg: rgba(20, 25, 35, 0.95);
+    --border: rgba(72, 202, 228, 0.15); --text-main: #f8fafc; --text-muted: #90e0ef;
+    --accent: #00b4d8; --msg-mine: linear-gradient(135deg, #0077b6, #00b4d8); --msg-theirs: #1e1e24;
+    --island-bg: rgba(255, 255, 255, 0.06); --btn-hover: rgba(0, 180, 216, 0.15);
+    --danger: #ef4444;
+  }
+  html.light {
+    --bg: #f0f8ff; --sidebar-bg: rgba(255, 255, 255, 0.9); --panel-bg: #fff;
+    --border: rgba(0, 119, 182, 0.2); --text-main: #03045e; --text-muted: #0077b6;
+    --accent: #0077b6; --msg-mine: linear-gradient(135deg, #48cae4, #00b4d8); --msg-theirs: #e0f7fa;
+    --island-bg: rgba(0, 119, 182, 0.05); --btn-hover: rgba(0, 119, 182, 0.1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--text-main); height: 100dvh; display: flex; overflow: hidden; }
+  
+  .sidebar { width: 340px; background: var(--sidebar-bg); backdrop-filter: blur(30px); border-right: 1px solid var(--border); display: flex; flex-direction: column; z-index: 20; }
+  .side-header { padding: 20px; border-bottom: 1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+  .logo { font-size: 24px; font-weight: 800; font-family: 'Nunito', sans-serif; color: var(--accent); }
+  .me-panel { padding: 15px 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); }
+  .avatar { width: 44px; height: 44px; border-radius: 12px; background: var(--island-bg); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; object-fit: cover; flex-shrink: 0; color: var(--text-main); }
+  
+  .tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .tab { flex: 1; text-align: center; padding: 12px; font-weight: 600; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .search-bar { padding: 15px; }
+  .search-input { width: 100%; padding: 12px; background: var(--island-bg); border: 1px solid var(--border); border-radius: 10px; color: var(--text-main); outline: none; }
+  .chat-list { flex: 1; overflow-y: auto; padding: 10px; }
+  .chat-item { display: flex; gap: 12px; padding: 12px; border-radius: 12px; text-decoration: none; color: var(--text-main); cursor: pointer; margin-bottom: 4px; transition: 0.2s; }
+  .chat-item:hover { background: var(--btn-hover); }
+  .chat-item.active { background: rgba(0, 180, 216, 0.15); border: 1px solid var(--accent); }
+  .chat-info { flex: 1; min-width: 0; }
+  .chat-name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat-sub { font-size: 13px; color: var(--text-muted); }
+
+  .main-panel { flex: 1; display: flex; flex-direction: column; }
+  .chat-header { padding: 15px 20px; background: var(--sidebar-bg); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 15px; }
+  .chat-title { font-size: 18px; font-weight: 700; }
+  .chat-status { font-size: 13px; color: var(--accent); }
+
+  .messages-container { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .messages-inner { max-width: 900px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 12px; }
+  .msg-row { display: flex; flex-direction: column; max-width: 80%; }
+  .msg-row.mine { align-self: flex-end; align-items: flex-end; }
+  .msg-row.theirs { align-self: flex-start; align-items: flex-start; }
+  .bubble { padding: 12px 16px; border-radius: 18px; font-size: 15px; line-height: 1.5; word-break: break-word; }
+  .mine .bubble { background: var(--msg-mine); color: #fff; border-bottom-right-radius: 4px; }
+  .theirs .bubble { background: var(--msg-theirs); color: var(--text-main); border-bottom-left-radius: 4px; }
+  .msg-footer { display: flex; align-items: center; justify-content: flex-end; gap: 5px; font-size: 11px; margin-top: 6px; opacity: 0.7; }
+  .sender-name { font-size: 11px; color: var(--accent); margin-bottom: 3px; font-weight: 600; }
+
+  .composer { padding: 15px 20px; background: var(--sidebar-bg); border-top: 1px solid var(--border); }
+  .composer-inner { max-width: 900px; margin: 0 auto; display: flex; align-items: flex-end; gap: 10px; background: var(--island-bg); border: 1px solid var(--border); padding: 8px 12px; border-radius: 20px; }
+  .composer textarea { flex: 1; background: transparent; border: none; color: var(--text-main); font-size: 15px; resize: none; max-height: 120px; padding: 8px 0; outline: none; }
+  .send-btn { background: var(--accent); border: none; color: #fff; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 16px; }
+
+  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+  .modal.show { display: flex; }
+  .modal-card { background: var(--panel-bg); border: 1px solid var(--border); width: 100%; max-width: 420px; border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 16px; max-height: 90vh; overflow-y: auto; }
+  .modal-title { font-size: 22px; font-weight: 800; text-align: center; color: var(--accent); }
+  
+  .form-input { width: 100%; padding: 14px; background: var(--island-bg); border: 1px solid var(--border); border-radius: 14px; color: var(--text-main); font-size: 15px; outline: none; margin-bottom: 10px; }
+  .btn-primary { width: 100%; background: var(--accent); color: #fff; border: none; padding: 14px; border-radius: 14px; font-weight: 700; font-size: 15px; cursor: pointer; }
+  
+  .member-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--island-bg); border-radius: 10px; margin-bottom: 5px; }
+  .btn-promote { background: #48cae4; color: #000; border: none; padding: 6px 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; }
+  .btn-promote:disabled { background: #555; color: #888; cursor: not-allowed; }
+  
+  @media (max-width: 768px) {
+    .sidebar { width: 100%; display: {{ 'none' if other or group else 'flex' }}; }
+    .main-panel { display: {{ 'flex' if other or group else 'none' }}; }
+  }
+</style>
 </head>
 <body>
 
-    <div class="sidebar">
-        <div class="my-profile">
-            <div>
-                <strong>{{ current_user.name }}</strong><br>
-                <small>@{{ current_user.username }}</small>
-            </div>
-            <a href="/logout" style="color: #ffcdd2; text-decoration: none; font-size: 13px;">Выйти</a>
-        </div>
-        
-        <div class="search-box">
-            <input type="text" id="search-input" placeholder="Поиск по имени или @username..." onkeyup="filterUsers()">
-        </div>
+<script>
+  const CSRF = "{{ session.get('csrf_token', '') }}";
+  const _fetch = window.fetch;
+  window.fetch = function(url, opts = {}) {
+    if ((opts.method || 'GET').toUpperCase() !== 'GET') {
+      opts.headers = new Headers(opts.headers || {});
+      opts.headers.set('X-CSRFToken', CSRF);
+    }
+    return _fetch(url, opts);
+  };
+  document.documentElement.className = localStorage.getItem('theme') || 'dark';
+  
+  // Защита от XSS
+  function escapeHtml(text) {
+    return text.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+</script>
 
-        <div class="user-list" id="user-list">
-            {% for u in users %}
-            <div class="user-item" 
-                 data-id="{{ u.id }}" 
-                 data-realname="{{ u.name }}" 
-                 data-username="{{ u.username }}" 
-                 data-search="{{ u.name.lower() }} {{ u.username.lower() }}"
-                 onclick="openChat(this)">
-                <div class="avatar">{{ u.name[:1].upper() }}</div>
-                <div>
-                    <div style="font-weight: bold;">{{ u.name }}</div>
-                    <div style="font-size: 12px; color: #666;">@{{ u.username }}</div>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
+<div class="sidebar" id="sidebar">
+  <div class="side-header">
+    <div class="logo">🐟 FishChat</div>
+    <button style="background:none;border:none;color:var(--text-main);cursor:pointer;font-size:20px;" onclick="toggleTheme()">🌓</button>
+  </div>
+  
+  <div class="me-panel">
+    {% if me.avatar %}<img src="{{ me.avatar }}" class="avatar">{% else %}<div class="avatar">{{ me.name[0]|upper }}</div>{% endif %}
+    <div>
+      <div style="font-weight:700;">{{ me.name }}</div>
+      <div style="font-size:12px; color:var(--text-muted);">@{{ me.username }}</div>
     </div>
+  </div>
 
-    <div class="chat-area">
-        <div class="chat-header" id="chat-header">Выберите чат слева, чтобы начать общение</div>
-        <div class="messages-box" id="messages-box">
-            <div class="empty-state">Нажмите на собеседника слева</div>
+  <div class="tabs">
+    <div class="tab active" onclick="switchSideTab('users', this)">Рыбаки</div>
+    <div class="tab" onclick="switchSideTab('groups', this)">Группы</div>
+  </div>
+
+  <div class="search-bar">
+    <input type="text" class="search-input" id="searchInput" placeholder="Поиск..." oninput="searchItems(this.value)">
+  </div>
+
+  <div class="chat-list" id="chatList"></div>
+  <div class="chat-list" id="groupList" style="display:none;"></div>
+  
+  <div style="padding:15px;">
+    <button class="btn-primary" onclick="document.getElementById('createGroupModal').classList.add('show')">+ Создать группу</button>
+  </div>
+</div>
+
+<div class="main-panel">
+  {% if other or group %}
+  <div class="chat-header">
+    <a href="/chat" style="text-decoration:none; color:var(--text-main); font-size:20px;">←</a>
+    <div onclick="{% if group %}openGroupInfo(){% endif %}" style="display:flex; gap:10px; align-items:center; cursor:pointer;">
+      {% if other %}
+        {% if other.avatar %}<img src="{{ other.avatar }}" class="avatar">{% else %}<div class="avatar">{{ other.name[0]|upper }}</div>{% endif %}
+        <div>
+          <div class="chat-title">{{ other.name }}</div>
+          <div class="chat-status">в сети</div>
         </div>
-        <div class="input-area" id="input-area" style="display: none;">
-            <input type="text" id="msg-input" placeholder="Напишите сообщение..." onkeypress="if(event.key==='Enter') sendMessage()">
-            <button onclick="sendMessage()">Отправить</button>
+      {% elif group %}
+        <div class="avatar" style="background:var(--accent); color:#fff;">👥</div>
+        <div>
+          <div class="chat-title">{{ group.name }}</div>
+          <div class="chat-status" id="groupMembersCount">Загрузка...</div>
         </div>
+      {% endif %}
     </div>
+  </div>
 
-    <script>
-        const socket = io();
-        const myId = Number("{{ current_user.id }}");
-        let activeChatUserId = null;
+  <div class="messages-container" id="msgsContainer">
+    <div class="messages-inner" id="msgsInner"></div>
+  </div>
 
-        socket.emit('join', { user_id: myId });
+  <div class="composer">
+    <div class="composer-inner">
+      <textarea id="msgInput" rows="1" placeholder="Написать..." onkeydown="if(event.key==='Enter' && !event.shiftKey) sendMessage(event)"></textarea>
+      <button class="send-btn" onclick="sendMessage(event)">➤</button>
+    </div>
+  </div>
+  {% else %}
+  <div style="margin:auto; text-align:center;">
+    <h1 style="font-size:60px; margin-bottom:10px;">🎣</h1>
+    <h2>Добро пожаловать в FishChat!</h2>
+    <p style="color:var(--text-muted); margin-top:10px;">Выберите чат или создайте группу</p>
+  </div>
+  {% endif %}
+</div>
 
-        function openChat(element) {
-            // Убираем подсветку со старого чата и ставим на новый
-            document.querySelectorAll('.user-item').forEach(el => el.classList.remove('active'));
-            element.classList.add('active');
+<!-- Модалка создания группы -->
+<div class="modal" id="createGroupModal">
+  <div class="modal-card">
+    <h2 class="modal-title">Создать группу</h2>
+    <input type="text" id="newGroupName" class="form-input" placeholder="Название (например, Донки и Спиннинги)">
+    <input type="text" id="newGroupDesc" class="form-input" placeholder="Описание (необязательно)">
+    <button class="btn-primary" onclick="createGroup()">Создать</button>
+    <button style="background:none;border:none;color:var(--text-muted);cursor:pointer;" onclick="document.getElementById('createGroupModal').classList.remove('show')">Отмена</button>
+  </div>
+</div>
 
-            activeChatUserId = Number(element.getAttribute('data-id'));
-            const name = element.getAttribute('data-realname');
-            const username = element.getAttribute('data-username');
+<!-- Модалка информации о группе (Админка) -->
+<div class="modal" id="groupInfoModal">
+  <div class="modal-card">
+    <h2 class="modal-title" id="gInfoName">Группа</h2>
+    <p id="gInfoDesc" style="text-align:center; color:var(--text-muted); font-size:14px;"></p>
+    <div style="font-weight:700; margin-top:10px;">Участники: <span id="gInfoCount">0</span></div>
+    <div id="gMembersList" style="max-height:200px; overflow-y:auto; display:flex; flex-direction:column; gap:5px;"></div>
+    <button class="btn-primary" style="margin-top:15px;" onclick="document.getElementById('groupInfoModal').classList.remove('show')">Закрыть</button>
+  </div>
+</div>
 
-            document.getElementById('chat-header').innerText = `${name} (@${username})`;
-            document.getElementById('input-area').style.display = 'flex';
-            
-            const box = document.getElementById('messages-box');
-            box.innerHTML = '<div class="empty-state">Загрузка сообщений...</div>';
+<script>
+  const ME_ID = {{ me.id }};
+  const CHAT_ID = {{ other.id if other else 'null' }};
+  const GROUP_ID = {{ group.id if group else 'null' }};
+  let currentSideTab = 'users';
+  const rendered = new Set();
+  const container = document.getElementById('msgsContainer');
+  const inner = document.getElementById('msgsInner');
 
-            fetch(`/get_messages/${activeChatUserId}`)
-                .then(res => res.json())
-                .then(data => {
-                    box.innerHTML = '';
-                    if (data.messages.length === 0) {
-                        box.innerHTML = '<div class="empty-state">Сообщений пока нет. Напишите первым!</div>';
-                    } else {
-                        data.messages.forEach(m => appendMessage(m.sender_id, m.text, m.time));
-                    }
-                });
-        }
+  function toggleTheme() {
+    const html = document.documentElement;
+    html.className = html.className === 'dark' ? 'light' : 'dark';
+    localStorage.setItem('theme', html.className);
+  }
 
-        function appendMessage(senderId, text, time) {
-            const box = document.getElementById('messages-box');
-            const empty = box.querySelector('.empty-state');
-            if (empty) empty.remove();
+  function switchSideTab(tab, el) {
+    currentSideTab = tab;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('chatList').style.display = tab === 'users' ? 'block' : 'none';
+    document.getElementById('groupList').style.display = tab === 'groups' ? 'block' : 'none';
+    fetchConversations();
+  }
 
-            const div = document.createElement('div');
-            div.classList.add('msg', Number(senderId) === myId ? 'mine' : 'theirs');
-            div.innerHTML = `<div>${text}</div><div class="msg-time">${time}</div>`;
-            box.appendChild(div);
-            box.scrollTop = box.scrollHeight;
-        }
+  async function createGroup() {
+    const name = document.getElementById('newGroupName').value.trim();
+    if (!name) return alert('Введите название');
+    const res = await fetch('/api/create_group', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ name, desc: document.getElementById('newGroupDesc').value })
+    });
+    const data = await res.json();
+    if (data.ok) window.location.href = '/chat?g=' + data.group_id;
+  }
 
-        function sendMessage() {
-            const input = document.getElementById('msg-input');
-            const text = input.value.trim();
-            if (text && activeChatUserId) {
-                socket.emit('private_message', {
-                    sender_id: myId,
-                    receiver_id: activeChatUserId,
-                    text: text
-                });
-                input.value = '';
-            }
-        }
+  async function openGroupInfo() {
+    if (!GROUP_ID) return;
+    const res = await fetch(`/api/group_info/${GROUP_ID}`);
+    const data = await res.json();
+    if (!data.ok) return;
 
-        socket.on('new_message', function(data) {
-            const sId = Number(data.sender_id);
-            const rId = Number(data.receiver_id);
-            if ((sId === myId && rId === activeChatUserId) ||
-                (sId === activeChatUserId && rId === myId)) {
-                appendMessage(sId, data.text, data.time);
-            }
-        });
+    document.getElementById('gInfoName').textContent = data.name;
+    document.getElementById('gInfoDesc').textContent = data.desc || 'Без описания';
+    document.getElementById('gInfoCount').textContent = data.count;
+    
+    const list = document.getElementById('gMembersList');
+    list.innerHTML = data.members.map(m => `
+      <div class="member-item">
+        <div style="display:flex; align-items:center; gap:10px;">
+          ${m.avatar ? `<img src="${m.avatar}" style="width:30px;height:30px;border-radius:50%;">` : `<div style="width:30px;height:30px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;">${escapeHtml(m.name[0])}</div>`}
+          <span>${escapeHtml(m.name)} ${m.id === data.owner_id ? '👑' : ''}</span>
+        </div>
+        ${m.is_admin ? '<span style="font-size:12px;color:#10b981;font-weight:700;">Админ</span>' : 
+          (data.my_admin ? `<button class="btn-promote" onclick="promoteAdmin(${m.id})">Назначить</button>` : '')}
+      </div>
+    `).join('');
 
-        function filterUsers() {
-            const query = document.getElementById('search-input').value.toLowerCase();
-            document.querySelectorAll('.user-item').forEach(item => {
-                const searchData = item.getAttribute('data-search');
-                item.style.display = searchData.includes(query) ? 'flex' : 'none';
-            });
-        }
-    </script>
+    document.getElementById('groupInfoModal').classList.add('show');
+  }
+
+  async function promoteAdmin(uid) {
+    if (!confirm('Сделать этого рыбака админом?')) return;
+    await fetch('/api/promote_admin', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ group_id: GROUP_ID, user_id: uid })
+    });
+    openGroupInfo();
+  }
+
+  async function sendMessage(e) {
+    if(e) e.preventDefault();
+    const input = document.getElementById('msgInput');
+    const text = input.value.trim();
+    if(!text) return;
+    const payload = { content: text, type: 'text' };
+    if (CHAT_ID) payload.oid = CHAT_ID;
+    if (GROUP_ID) payload.gid = GROUP_ID;
+    
+    input.value = ''; input.style.height = 'auto';
+    const res = await fetch('/send', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+    const data = await res.json();
+    if(data.ok) renderMsg(data.message);
+  }
+
+  function renderMsg(m) {
+    if(rendered.has(m.id)) return;
+    rendered.add(m.id);
+
+    const isMine = m.sender_id === ME_ID;
+    const div = document.createElement('div');
+    div.className = `msg-row ${isMine ? 'mine' : 'theirs'}`;
+    div.id = 'msg-' + m.id;
+    
+    const time = new Date(m.created_at * 1000).toLocaleTimeString('ru-RU', {hour: '2-digit', minute:'2-digit'});
+    let bodyHtml = '';
+    
+    if (GROUP_ID && !isMine) {
+      bodyHtml += `<div class="sender-name">${escapeHtml(m.sender_name)}</div>`;
+    }
+
+    if(m.msg_type === 'image') {
+      bodyHtml += `<img src="${escapeHtml(m.content)}" style="max-width:100%;border-radius:10px;">`;
+    } else {
+      bodyHtml += `<div>${escapeHtml(m.content).replace(/\n/g,'<br>')}</div>`;
+    }
+
+    div.innerHTML = `<div class="bubble">${bodyHtml}<div class="msg-footer">${time}</div></div>`;
+    inner.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+  }
+
+  async function fetchConversations() {
+    const res = await fetch('/api/conversations');
+    const data = await res.json();
+    if(!data.ok) return;
+
+    if (currentSideTab === 'users') {
+      document.getElementById('chatList').innerHTML = data.convs.users.map(c => `
+        <a href="/chat?u=${c.id}" class="chat-item ${CHAT_ID === c.id ? 'active' : ''}">
+          ${c.avatar ? `<img src="${c.avatar}" class="avatar">` : `<div class="avatar">${escapeHtml(c.title[0])}</div>`}
+          <div class="chat-info"><div class="chat-name">${escapeHtml(c.title)}</div></div>
+        </a>
+      `).join('') || '<div style="text-align:center;color:var(--text-muted);padding:20px;">Нет личных чатов</div>';
+    } else {
+      document.getElementById('groupList').innerHTML = data.convs.groups.map(g => `
+        <a href="/chat?g=${g.id}" class="chat-item ${GROUP_ID === g.id ? 'active' : ''}">
+          <div class="avatar" style="background:var(--accent); color:#fff;">👥</div>
+          <div class="chat-info"><div class="chat-name">${escapeHtml(g.title)}</div></div>
+        </a>
+      `).join('') || '<div style="text-align:center;color:var(--text-muted);padding:20px;">Нет групп</div>';
+    }
+  }
+
+  async function loadHistory() {
+    if(!CHAT_ID && !GROUP_ID) return;
+    let url = '/poll?';
+    if (CHAT_ID) url += 'u=' + CHAT_ID;
+    if (GROUP_ID) url += 'g=' + GROUP_ID;
+    
+    const res = await fetch(url);
+    const data = await res.json();
+    if(data.ok) data.messages.forEach(m => renderMsg(m));
+  }
+
+  fetchConversations();
+  setInterval(fetchConversations, 5000);
+  if(CHAT_ID || GROUP_ID) {
+    loadHistory();
+    setInterval(loadHistory, 2000);
+    if (GROUP_ID) {
+      fetch('/api/group_info/' + GROUP_ID).then(r=>r.json()).then(d=>{
+        if(d.ok) document.getElementById('groupMembersCount').textContent = d.count + ' участников';
+      });
+    }
+  }
+
+  async function searchItems(q) {
+    if (currentSideTab === 'groups') {
+      if(!q) return fetchConversations();
+      const res = await fetch('/api/search_groups?q=' + encodeURIComponent(q));
+      const data = await res.json();
+      document.getElementById('groupList').innerHTML = data.groups.map(g => `
+        <div class="chat-item" onclick="${g.joined ? `window.location.href='/chat?g=${g.id}'` : `joinGroup(${g.id})`}">
+          <div class="avatar" style="background:var(--accent);color:#fff;">👥</div>
+          <div class="chat-info">
+            <div class="chat-name">${escapeHtml(g.name)}</div>
+            <div class="chat-sub">${g.count} участников</div>
+          </div>
+          ${!g.joined ? '<span style="color:var(--accent);font-size:12px;font-weight:700;">Вступить</span>' : ''}
+        </div>
+      `).join('');
+    }
+  }
+
+  async function joinGroup(id) {
+    await fetch('/api/join_group', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({group_id: id}) });
+    window.location.href = '/chat?g=' + id;
+  }
+</script>
 </body>
 </html>
-
