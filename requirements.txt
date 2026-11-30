@@ -1,5 +1,5 @@
-flask
-flask-socketio
-flask-sqlalchemy
-gunicorn
-eventlet
+Flask==3.0.2
+Flask-SQLAlchemy==3.1.1
+Werkzeug==3.0.1
+gunicorn==21.2.0
+psycopg[binary]==3.1.18
