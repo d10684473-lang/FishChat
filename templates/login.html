@@ -1,77 +1,97 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FishChat — Вход</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐟</text></svg>">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
-    body {
-      background: radial-gradient(circle at 30% 20%, #0d3b66, #0a0a0c 60%);
-      min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 20px;
-    }
-    .card {
-      background: rgba(20, 20, 25, 0.85); backdrop-filter: blur(20px);
-      border: 1px solid rgba(255,255,255,0.1); padding: 32px; border-radius: 24px;
-      width: 100%; max-width: 400px; color: #f8fafc;
-    }
-    h1 { text-align: center; font-size: 32px; margin-bottom: 24px; color: #48cae4; }
-    .form-group { margin-bottom: 14px; }
-    label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 6px; font-weight: 600; }
-    input {
-      width: 100%; padding: 12px 14px; background: rgba(255,255,255,0.06);
-      border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
-      color: #f8fafc; font-size: 15px; outline: none;
-    }
-    input:focus { border-color: #48cae4; }
-    button {
-      width: 100%; padding: 14px; background: #48cae4; color: #000;
-      border: none; border-radius: 12px; font-weight: 800; font-size: 15px;
-      cursor: pointer; margin-top: 10px; transition: 0.2s;
-    }
-    button:hover { background: #00b4d8; transform: translateY(-1px); }
-    .error { color: #ef4444; text-align: center; margin-bottom: 14px; font-size: 14px; }
-    .switch { text-align: center; margin-top: 16px; color: #94a3b8; font-size: 14px; }
-    .switch a { color: #48cae4; cursor: pointer; text-decoration: none; font-weight: 600; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FishChat — Вход</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;font-family:Inter,sans-serif;color:#eaf8ff;
+ background:radial-gradient(ellipse at 15% 10%,#12647b 0,transparent 38%),
+ radial-gradient(ellipse at 90% 90%,#123b61 0,transparent 40%),#061522;
+ display:flex;align-items:center;justify-content:center;padding:20px;
+}
+.card{
+ width:100%;max-width:440px;padding:38px;
+ background:rgba(11,34,52,.88);border:1px solid #24536a;
+ border-radius:28px;box-shadow:0 25px 80px #0008;backdrop-filter:blur(18px);
+}
+.logo{font-size:42px;text-align:center}
+h1{text-align:center;font-size:30px;margin:12px 0 7px}
+.sub{text-align:center;color:#8eafc2;font-size:14px;margin-bottom:28px}
+.tabs{display:flex;background:#071c2c;padding:5px;border-radius:13px;margin-bottom:22px}
+.tabs button{
+ flex:1;border:0;padding:12px;border-radius:10px;background:transparent;
+ color:#8eafc2;font-weight:700;cursor:pointer
+}
+.tabs button.active{background:#13a9b5;color:white}
+label{display:block;font-size:13px;color:#a8c7d7;margin:16px 0 8px}
+input{
+ width:100%;padding:15px;border-radius:12px;border:1px solid #28516a;
+ background:#071c2c;color:white;font-size:15px;outline:none
+}
+input:focus{border-color:#16c5c5;box-shadow:0 0 0 3px #16c5c522}
+.submit{
+ width:100%;margin-top:24px;padding:15px;border:0;border-radius:12px;
+ background:linear-gradient(100deg,#08a6ad,#167bd0);color:white;
+ font-size:15px;font-weight:800;cursor:pointer;transition:.2s
+}
+.submit:hover{filter:brightness(1.13);transform:translateY(-1px)}
+.error{
+ background:#542b35;border:1px solid #a64d5b;color:#ffc4cc;
+ padding:12px;border-radius:10px;font-size:13px;margin-bottom:16px
+}
+.footer{text-align:center;color:#64869b;font-size:12px;margin-top:25px}
+.fish{text-align:center;color:#51cbd0;font-size:12px;letter-spacing:3px;margin-top:8px}
+</style>
 </head>
 <body>
-  <div class="card">
-    <h1>🎣 FishChat</h1>
-    {% if error %}<div class="error">{{ error }}</div>{% endif %}
-    <form method="POST" action="/" id="authForm">
-      <input type="hidden" name="action" id="action" value="login">
-      <div class="form-group">
-        <label>Логин</label>
-        <input type="text" name="username" required autocomplete="username">
-      </div>
-      <div class="form-group" id="nameGroup" style="display:none;">
-        <label>Имя (для рыбаков)</label>
-        <input type="text" name="name" autocomplete="name">
-      </div>
-      <div class="form-group">
-        <label>Пароль</label>
-        <input type="password" name="password" required autocomplete="current-password">
-      </div>
-      <button type="submit" id="submitBtn">Войти</button>
-    </form>
-    <div class="switch">
-      <span id="switchText">Нет аккаунта? </span>
-      <a id="switchLink" onclick="toggleMode()">Зарегистрироваться</a>
-    </div>
-  </div>
-  <script>
-    let mode = 'login';
-    function toggleMode() {
-      mode = mode === 'login' ? 'register' : 'login';
-      document.getElementById('action').value = mode;
-      document.getElementById('nameGroup').style.display = mode === 'register' ? 'block' : 'none';
-      document.getElementById('submitBtn').textContent = mode === 'register' ? 'Зарегистрироваться' : 'Войти';
-      document.getElementById('switchText').textContent = mode === 'register' ? 'Уже есть аккаунт? ' : 'Нет аккаунта? ';
-      document.getElementById('switchLink').textContent = mode === 'register' ? 'Войти' : 'Зарегистрироваться';
-    }
-  </script>
+<div class="card">
+ <div class="logo">🎣</div>
+ <h1>FishChat</h1>
+ <div class="sub">Твоя рыбацкая сеть общения</div>
+
+ <div class="tabs">
+  <button id="loginTab" class="active" onclick="showForm('login')">Вход</button>
+  <button id="registerTab" onclick="showForm('register')">Регистрация</button>
+ </div>
+
+ {% if error %}
+ <div class="error">{{ error }}</div>
+ {% endif %}
+
+ <form id="loginForm" method="POST" action="/login">
+  <label>Логин</label>
+  <input name="username" placeholder="Твой логин" minlength="3" maxlength="24" required autocomplete="username">
+  <label>Пароль</label>
+  <input name="password" type="password" placeholder="Твой пароль" required autocomplete="current-password">
+  <button class="submit">Войти в FishChat →</button>
+ </form>
+
+ <form id="registerForm" method="POST" action="/register" style="display:none">
+  <label>Придумай логин</label>
+  <input name="username" placeholder="Например, fisher_01" minlength="3" maxlength="24" required autocomplete="username">
+  <label>Придумай пароль</label>
+  <input name="password" type="password" placeholder="Минимум 8 символов" minlength="8" maxlength="128" required autocomplete="new-password">
+  <button class="submit">Создать аккаунт →</button>
+ </form>
+
+ <div class="footer">Общайся · Делись уловом · Находи рыбаков</div>
+ <div class="fish">FISHCHAT COMMUNITY</div>
+</div>
+
+<script>
+function showForm(type){
+ const login=type==='login';
+ document.getElementById('loginForm').style.display=login?'block':'none';
+ document.getElementById('registerForm').style.display=login?'none':'block';
+ document.getElementById('loginTab').classList.toggle('active',login);
+ document.getElementById('registerTab').classList.toggle('active',!login);
+}
+{% if error %}
+{% endif %}
+</script>
 </body>
 </html>
