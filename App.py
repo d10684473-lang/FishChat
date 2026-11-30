@@ -1,384 +1,486 @@
 import os
-import time
-import hmac
 import secrets
-from typing import List, Dict, Any, Optional, Union, Set
-from flask import (Flask, render_template, request, redirect, url_for,
-                   session, jsonify, send_from_directory, Response)
+from functools import wraps
+
+from flask import (
+    Flask, render_template, request, redirect,
+    url_for, session, jsonify, abort
+)
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
-from werkzeug.utils import secure_filename
-from sqlalchemy import event, inspect, text, or_, and_
-from sqlalchemy.engine import Engine
+from sqlalchemy import or_, and_
+
 
 app = Flask(__name__)
-app.secret_key = os.environ.get('SECRET_KEY', secrets.token_hex(32))
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
-# ===================== DATABASE CONFIG =====================
-_db_url: str = os.environ.get('DATABASE_URL', 'sqlite:///fishchat.db?timeout=30')
-if _db_url.startswith('postgres://'):
-    _db_url = _db_url.replace('postgres://', 'postgresql+psycopg://', 1)
-elif _db_url.startswith('postgresql://'):
-    _db_url = _db_url.replace('postgresql://', 'postgresql+psycopg://', 1)
+database_url = os.environ.get("DATABASE_URL", "sqlite:///fishchat.db")
+if database_url.startswith("postgres://"):
+    database_url = database_url.replace("postgres://", "postgresql+psycopg://", 1)
+elif database_url.startswith("postgresql://"):
+    database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
 
-app.config['SQLALCHEMY_DATABASE_URI'] = _db_url
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {"pool_pre_ping": True, "pool_recycle": 300}
-app.config['UPLOAD_FOLDER'] = os.environ.get('UPLOAD_FOLDER', 'uploads')
-app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
-app.config['SESSION_COOKIE_HTTPONLY'] = True
-app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
-
-os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
-
-@event.listens_for(Engine, "connect")
-def _set_sqlite_pragma(dbapi_connection: Any, connection_record: Any) -> None:
-    if 'sqlite' in str(db.engine.url):
-        try:
-            cur = dbapi_connection.cursor()
-            cur.execute("PRAGMA journal_mode=WAL")
-            cur.execute("PRAGMA busy_timeout=5000")
-            cur.execute("PRAGMA foreign_keys=ON")
-            cur.close()
-        except Exception:
-            pass
+app.config["SQLALCHEMY_DATABASE_URI"] = database_url
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+    "pool_pre_ping": True,
+    "pool_recycle": 300
+}
 
 db = SQLAlchemy(app)
 
-# ===================== MODELS =====================
+
+# ---------------- DATABASE ----------------
+
 class User(db.Model):
-    __tablename__ = 'user'
     id = db.Column(db.Integer, primary_key=True)
-    username = db.Column(db.String(50), unique=True, nullable=False, index=True)
-    name = db.Column(db.String(80), nullable=False, default='Рыбак')
-    password = db.Column(db.String(200), nullable=False)
-    bio = db.Column(db.String(200), default='')
-    avatar = db.Column(db.Text, default='')
-    last_seen = db.Column(db.Float, default=0.0)
+    username = db.Column(db.String(24), unique=True, nullable=False)
+    password = db.Column(db.String(255), nullable=False)
+    created_at = db.Column(db.DateTime, server_default=db.func.now())
+
 
 class Group(db.Model):
-    __tablename__ = 'group'
     id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(100), nullable=False)
-    description = db.Column(db.Text, default='')
-    owner_id = db.Column(db.Integer, nullable=False)
-    avatar = db.Column(db.Text, default='')
-    created_at = db.Column(db.Float, default=time.time)
+    name = db.Column(db.String(60), nullable=False)
+    description = db.Column(db.String(250), default="")
+    owner_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    created_at = db.Column(db.DateTime, server_default=db.func.now())
 
-class GroupMember(db.Model):
-    __tablename__ = 'group_member'
+
+class Membership(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    group_id = db.Column(db.Integer, nullable=False, index=True)
-    user_id = db.Column(db.Integer, nullable=False, index=True)
-    is_admin = db.Column(db.Boolean, default=False)
-    joined_at = db.Column(db.Float, default=time.time)
+    group_id = db.Column(db.Integer, db.ForeignKey("group.id"), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    role = db.Column(db.String(12), default="member")
+    __table_args__ = (
+        db.UniqueConstraint("group_id", "user_id"),
+    )
+
 
 class Message(db.Model):
-    __tablename__ = 'message'
     id = db.Column(db.Integer, primary_key=True)
-    sender_id = db.Column(db.Integer, nullable=False, index=True)
-    receiver_id = db.Column(db.Integer, nullable=True, index=True) # Для личек
-    group_id = db.Column(db.Integer, nullable=True, index=True)    # Для групп
-    msg_type = db.Column(db.String(20), default='text')
-    content = db.Column(db.Text, nullable=False)
-    created_at = db.Column(db.Float, default=0.0, index=True)
-    read_at = db.Column(db.Float, default=0.0)
+    sender_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    receiver_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    group_id = db.Column(db.Integer, db.ForeignKey("group.id"), nullable=True)
+    content = db.Column(db.String(2000), nullable=False)
+    created_at = db.Column(db.DateTime, server_default=db.func.now())
 
-# ===================== DB INIT =====================
+
 with app.app_context():
-    try:
-        db.create_all()
-    except Exception as e:
-        print(f"DB Init Error: {e}")
+    db.create_all()
 
-# ===================== SECURITY =====================
-@app.after_request
-def add_header(response: Response) -> Response:
-    response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
-    response.headers['X-Content-Type-Options'] = 'nosniff'
-    return response
+
+# ---------------- SECURITY ----------------
+
+def current_user():
+    user_id = session.get("user_id")
+    return db.session.get(User, user_id) if user_id else None
+
+
+def login_required(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        if not current_user():
+            return jsonify({"error": "Необходим вход"}), 401
+        return func(*args, **kwargs)
+    return wrapper
+
 
 @app.before_request
-def _ensure_csrf() -> Optional[Response]:
-    if 'csrf_token' not in session:
-        session['csrf_token'] = secrets.token_urlsafe(32)
+def csrf_check():
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        if request.endpoint in ("login", "register"):
+            return
 
-@app.before_request
-def _csrf_protect() -> Optional[Response]:
-    if request.method in ('GET', 'HEAD', 'OPTIONS'): return None
-    if request.path == '/': return None
-    token = session.get('csrf_token', '')
-    sent = request.headers.get('X-CSRFToken', '')
-    if not token or not sent or not hmac.compare_digest(token, sent):
-        return jsonify({'ok': False, 'error': 'CSRF verification failed'}), 403
+        token = session.get("csrf_token")
+        supplied = request.headers.get("X-CSRF-Token")
 
-# ===================== HELPERS =====================
-def is_online(u: Optional[User]) -> bool:
-    return bool(u and u.last_seen and (time.time() - u.last_seen) < 30)
+        if not token or not supplied or not secrets.compare_digest(token, supplied):
+            return jsonify({"error": "Ошибка защиты запроса. Обнови страницу."}), 403
 
-def serialize_msg(m: Message) -> Dict[str, Any]:
-    d = {c.name: getattr(m, c.name) for c in m.__table__.columns}
-    sender = db.session.get(User, m.sender_id)
-    d['sender_name'] = sender.name if sender else "Неизвестный"
-    d['sender_avatar'] = sender.avatar if sender else ""
-    return d
 
-def _build_convs(me: User) -> Dict[str, List[Dict[str, Any]]]:
-    try:
-        # Личные чаты
-        chats = Chat.query.filter(or_(Chat.user1_id == me.id, Chat.user2_id == me.id)).all()
-        chat_map = {(c.user2_id if c.user1_id == me.id else c.user1_id): c for c in chats}
-        users = []
-        for uid, c in chat_map.items():
-            u = db.session.get(User, uid)
-            if not u: continue
-            last_msg = Message.query.filter(
-                or_(
-                    and_(Message.sender_id == me.id, Message.receiver_id == uid),
-                    and_(Message.sender_id == uid, Message.receiver_id == me.id)
-                )
-            ).order_by(Message.created_at.desc()).first()
-            users.append({
-                'type': 'user', 'id': u.id, 'title': u.name or u.username, 
-                'avatar': u.avatar, 'online': is_online(u),
-                'updated_at': last_msg.created_at if last_msg else 0
-            })
-        
-        # Группы
-        memberships = GroupMember.query.filter_by(user_id=me.id).all()
-        groups = []
-        for m in memberships:
-            g = db.session.get(Group, m.group_id)
-            if not g: continue
-            last_msg = Message.query.filter_by(group_id=g.id).order_by(Message.created_at.desc()).first()
-            groups.append({
-                'type': 'group', 'id': g.id, 'title': g.name, 
-                'avatar': g.avatar, 'online': False,
-                'updated_at': last_msg.created_at if last_msg else g.created_at
-            })
-            
-        users.sort(key=lambda x: -x['updated_at'])
-        groups.sort(key=lambda x: -x['updated_at'])
-        return {'users': users, 'groups': groups}
-    except Exception as e:
-        print(f"Conv Error: {e}")
-        return {'users': [], 'groups': []}
+@app.context_processor
+def inject_csrf():
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_urlsafe(32)
+    return {"csrf_token": session["csrf_token"]}
 
-# ===================== ROUTES =====================
-@app.route('/', methods=['GET', 'POST'])
-def index() -> Union[str, Response]:
-    if 'uid' in session: return redirect(url_for('chat'))
-    error = None
-    if request.method == 'POST':
-        act = request.form.get('action')
-        un = request.form.get('username', '').strip().lower()
-        pw = request.form.get('password', '')
-        nm = request.form.get('name', '').strip() or un
-        try:
-            if act == 'register':
-                if User.query.filter_by(username=un).first():
-                    error = 'Логин занят'
-                else:
-                    u = User(username=un, name=nm, password=generate_password_hash(pw))
-                    db.session.add(u)
-                    db.session.commit()
-                    session['uid'] = u.id
-                    return redirect(url_for('chat'))
-            else:
-                u = User.query.filter_by(username=un).first()
-                if u and check_password_hash(u.password, pw):
-                    session['uid'] = u.id
-                    return redirect(url_for('chat'))
-                error = 'Неверный логин или пароль'
-        except Exception as e:
-            db.session.rollback()
-            error = 'Ошибка БД'
-    return render_template('login.html', error=error)
 
-@app.route('/logout')
-def logout() -> Response:
+# ---------------- PAGES ----------------
+
+@app.route("/")
+def index():
+    if current_user():
+        return redirect(url_for("chat"))
+    return redirect(url_for("login"))
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "GET":
+        return render_template("login.html")
+
+    username = request.form.get("username", "").strip().lower()
+    password = request.form.get("password", "")
+
+    user = User.query.filter_by(username=username).first()
+
+    if not user or not check_password_hash(user.password, password):
+        return render_template("login.html", error="Неверный логин или пароль")
+
     session.clear()
-    return redirect(url_for('index'))
+    session["user_id"] = user.id
+    session["csrf_token"] = secrets.token_urlsafe(32)
+    return redirect(url_for("chat"))
 
-@app.route('/chat')
-def chat() -> Union[str, Response]:
-    if 'uid' not in session: return redirect(url_for('index'))
-    me = db.session.get(User, session['uid'])
-    if not me: session.clear(); return redirect(url_for('index'))
-    
-    try:
-        me.last_seen = time.time()
+
+@app.route("/register", methods=["POST"])
+def register():
+    username = request.form.get("username", "").strip().lower()
+    password = request.form.get("password", "")
+
+    if not 3 <= len(username) <= 24:
+        return render_template("login.html", error="Логин должен содержать 3–24 символа")
+
+    if not username.replace("_", "").isalnum():
+        return render_template("login.html", error="Используй только буквы, цифры и _")
+
+    if len(password) < 8 or len(password) > 128:
+        return render_template("login.html", error="Пароль должен содержать 8–128 символов")
+
+    if User.query.filter_by(username=username).first():
+        return render_template("login.html", error="Такой пользователь уже существует")
+
+    user = User(
+        username=username,
+        password=generate_password_hash(password)
+    )
+    db.session.add(user)
+    db.session.commit()
+
+    session.clear()
+    session["user_id"] = user.id
+    session["csrf_token"] = secrets.token_urlsafe(32)
+    return redirect(url_for("chat"))
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+@app.route("/chat")
+def chat():
+    if not current_user():
+        return redirect(url_for("login"))
+    return render_template("chat.html")
+
+
+# ---------------- API ----------------
+
+@app.get("/api/me")
+@login_required
+def me():
+    user = current_user()
+    return jsonify({"id": user.id, "username": user.username})
+
+
+@app.get("/api/users")
+@login_required
+def search_users():
+    q = request.args.get("q", "").strip().lower()[:24]
+    if not q:
+        return jsonify([])
+
+    users = User.query.filter(
+        User.username.contains(q),
+        User.id != current_user().id
+    ).limit(20).all()
+
+    return jsonify([
+        {"id": u.id, "username": u.username}
+        for u in users
+    ])
+
+
+@app.get("/api/groups")
+@login_required
+def search_groups():
+    q = request.args.get("q", "").strip()[:60]
+    groups = Group.query.filter(Group.name.contains(q)).limit(30).all()
+
+    result = []
+    for group in groups:
+        member_count = Membership.query.filter_by(group_id=group.id).count()
+        joined = Membership.query.filter_by(
+            group_id=group.id, user_id=current_user().id
+        ).first() is not None
+
+        result.append({
+            "id": group.id,
+            "name": group.name,
+            "description": group.description,
+            "members": member_count,
+            "joined": joined
+        })
+
+    return jsonify(result)
+
+
+@app.post("/api/groups")
+@login_required
+def create_group():
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name", "")).strip()
+    description = str(data.get("description", "")).strip()
+
+    if not 3 <= len(name) <= 60:
+        return jsonify({"error": "Название: от 3 до 60 символов"}), 400
+
+    if len(description) > 250:
+        return jsonify({"error": "Описание слишком длинное"}), 400
+
+    group = Group(
+        name=name,
+        description=description,
+        owner_id=current_user().id
+    )
+    db.session.add(group)
+    db.session.flush()
+
+    db.session.add(Membership(
+        group_id=group.id,
+        user_id=current_user().id,
+        role="owner"
+    ))
+    db.session.commit()
+
+    return jsonify({"id": group.id, "name": group.name})
+
+
+@app.post("/api/groups/<int:group_id>/join")
+@login_required
+def join_group(group_id):
+    group = db.session.get(Group, group_id)
+    if not group:
+        return jsonify({"error": "Группа не найдена"}), 404
+
+    user = current_user()
+    membership = Membership.query.filter_by(
+        group_id=group.id, user_id=user.id
+    ).first()
+
+    if not membership:
+        db.session.add(Membership(group_id=group.id, user_id=user.id))
         db.session.commit()
-    except: db.session.rollback()
-    
-    oid = request.args.get('u', type=int)
-    gid = request.args.get('g', type=int)
-    
-    other = db.session.get(User, oid) if oid else None
-    group = db.session.get(Group, gid) if gid else None
-    
-    if other:
-        c = Chat.query.filter(
-            or_(
-                and_(Chat.user1_id == me.id, Chat.user2_id == other.id),
-                and_(Chat.user1_id == other.id, Chat.user2_id == me.id)
-            )
-        ).first()
-        if not c:
-            c = Chat(user1_id=min(me.id, other.id), user2_id=max(me.id, other.id), updated_at=time.time())
-            db.session.add(c)
-            db.session.commit()
-            
-    return render_template('chat.html', me=me, other=other, group=group, convs=_build_convs(me), now=time.time())
 
-@app.route('/api/create_group', methods=['POST'])
-def create_group() -> Response:
-    data = request.json or {}
-    name = data.get('name', '').strip()
-    if not name: return jsonify({'ok': False, 'error': 'Введите название'}), 400
-    try:
-        g = Group(name=name, description=data.get('desc', ''), owner_id=session['uid'])
-        db.session.add(g)
-        db.session.flush()
-        db.session.add(GroupMember(group_id=g.id, user_id=session['uid'], is_admin=True))
-        db.session.commit()
-        return jsonify({'ok': True, 'group_id': g.id})
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'ok': False, 'error': str(e)}), 500
+    return jsonify({"ok": True})
 
-@app.route('/api/group_info/<int:gid>')
-def group_info(gid: int) -> Response:
-    g = db.session.get(Group, gid)
-    if not g: return jsonify({'ok': False}), 404
-    
-    members = GroupMember.query.filter_by(group_id=gid).all()
-    my_member = next((m for m in members if m.user_id == session['uid']), None)
-    
-    m_list = []
+
+@app.get("/api/groups/<int:group_id>")
+@login_required
+def group_info(group_id):
+    group = db.session.get(Group, group_id)
+    if not group:
+        return jsonify({"error": "Группа не найдена"}), 404
+
+    membership = Membership.query.filter_by(
+        group_id=group.id, user_id=current_user().id
+    ).first()
+
+    if not membership:
+        return jsonify({"error": "Сначала вступи в группу"}), 403
+
+    members = Membership.query.filter_by(group_id=group.id).all()
+    result = []
+
     for m in members:
-        u = db.session.get(User, m.user_id)
-        if u: m_list.append({'id': u.id, 'name': u.name, 'is_admin': m.is_admin, 'avatar': u.avatar})
-        
+        user = db.session.get(User, m.user_id)
+        if user:
+            result.append({
+                "id": user.id,
+                "username": user.username,
+                "role": m.role
+            })
+
     return jsonify({
-        'ok': True, 'name': g.name, 'desc': g.description, 'owner_id': g.owner_id,
-        'my_admin': my_member.is_admin if my_member else False,
-        'members': m_list, 'count': len(m_list)
+        "id": group.id,
+        "name": group.name,
+        "description": group.description,
+        "owner_id": group.owner_id,
+        "members": result,
+        "my_role": membership.role
     })
 
-@app.route('/api/promote_admin', methods=['POST'])
-def promote_admin() -> Response:
-    data = request.json or {}
-    gid = data.get('group_id')
-    target_uid = data.get('user_id')
-    
-    my_member = GroupMember.query.filter_by(group_id=gid, user_id=session['uid'], is_admin=True).first()
-    if not my_member: return jsonify({'ok': False, 'error': 'Нет прав'}), 403
-    
-    target = GroupMember.query.filter_by(group_id=gid, user_id=target_uid).first()
-    if target:
-        target.is_admin = True
-        db.session.commit()
-    return jsonify({'ok': True})
 
-@app.route('/api/search_groups')
-def search_groups() -> Response:
-    q = (request.args.get('q') or '').strip()
-    if not q: return jsonify({'ok': True, 'groups': []})
-    groups = Group.query.filter(Group.name.ilike(f'%{q}%')).limit(10).all()
-    res = []
-    for g in groups:
-        is_member = GroupMember.query.filter_by(group_id=g.id, user_id=session['uid']).first()
-        res.append({'id': g.id, 'name': g.name, 'count': GroupMember.query.filter_by(group_id=g.id).count(), 'joined': bool(is_member)})
-    return jsonify({'ok': True, 'groups': res})
+@app.post("/api/groups/<int:group_id>/admins/<int:user_id>")
+@login_required
+def set_admin(group_id, user_id):
+    group = db.session.get(Group, group_id)
+    if not group:
+        return jsonify({"error": "Группа не найдена"}), 404
 
-@app.route('/api/join_group', methods=['POST'])
-def join_group() -> Response:
-    data = request.json or {}
-    gid = data.get('group_id')
-    if not GroupMember.query.filter_by(group_id=gid, user_id=session['uid']).first():
-        db.session.add(GroupMember(group_id=gid, user_id=session['uid']))
-        db.session.commit()
-    return jsonify({'ok': True})
+    if group.owner_id != current_user().id:
+        return jsonify({"error": "Только создатель может управлять администраторами"}), 403
 
-@app.route('/send', methods=['POST'])
-def send() -> Response:
-    data = request.json or {}
-    oid = data.get('oid')
-    gid = data.get('gid')
-    
-    if not oid and not gid: return jsonify({'ok': False}), 400
-    try:
-        msg = Message(
-            sender_id=session['uid'], receiver_id=oid, group_id=gid,
-            msg_type=data.get('type', 'text'), content=str(data.get('content', '')), 
-            created_at=time.time()
+    membership = Membership.query.filter_by(
+        group_id=group_id, user_id=user_id
+    ).first()
+
+    if not membership or user_id == group.owner_id:
+        return jsonify({"error": "Участник не найден"}), 404
+
+    data = request.get_json(silent=True) or {}
+    action = data.get("action")
+
+    if action == "promote":
+        membership.role = "admin"
+    elif action == "demote":
+        membership.role = "member"
+    else:
+        return jsonify({"error": "Неизвестное действие"}), 400
+
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@app.post("/api/groups/<int:group_id>/members/<int:user_id>/remove")
+@login_required
+def remove_member(group_id, user_id):
+    group = db.session.get(Group, group_id)
+    if not group:
+        return jsonify({"error": "Группа не найдена"}), 404
+
+    me = current_user()
+    my_membership = Membership.query.filter_by(
+        group_id=group_id, user_id=me.id
+    ).first()
+
+    if not my_membership or my_membership.role not in ("owner", "admin"):
+        return jsonify({"error": "Недостаточно прав"}), 403
+
+    if user_id == group.owner_id:
+        return jsonify({"error": "Нельзя удалить создателя"}), 400
+
+    target = Membership.query.filter_by(
+        group_id=group_id, user_id=user_id
+    ).first()
+
+    if not target:
+        return jsonify({"error": "Участник не найден"}), 404
+
+    if my_membership.role == "admin" and target.role == "admin":
+        return jsonify({"error": "Администратор не может удалить другого администратора"}), 403
+
+    db.session.delete(target)
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+# ---------------- MESSAGES ----------------
+
+def serialize_message(message):
+    sender = db.session.get(User, message.sender_id)
+    return {
+        "id": message.id,
+        "sender_id": message.sender_id,
+        "sender": sender.username if sender else "Удалённый пользователь",
+        "content": message.content,
+        "created_at": message.created_at.strftime("%H:%M") if message.created_at else ""
+    }
+
+
+@app.get("/api/messages")
+@login_required
+def get_messages():
+    user = current_user()
+    group_id = request.args.get("group_id", type=int)
+    peer_id = request.args.get("user_id", type=int)
+
+    query = Message.query
+
+    if group_id:
+        membership = Membership.query.filter_by(
+            group_id=group_id, user_id=user.id
+        ).first()
+        if not membership:
+            return jsonify({"error": "Нет доступа к группе"}), 403
+        query = query.filter_by(group_id=group_id)
+
+    elif peer_id:
+        peer = db.session.get(User, peer_id)
+        if not peer or peer.id == user.id:
+            return jsonify({"error": "Пользователь не найден"}), 404
+        query = query.filter(
+            Message.group_id.is_(None),
+            or_(
+                and_(Message.sender_id == user.id, Message.receiver_id == peer_id),
+                and_(Message.sender_id == peer_id, Message.receiver_id == user.id)
+            )
         )
-        db.session.add(msg)
-        db.session.commit()
-        return jsonify({'ok': True, 'message': serialize_msg(msg)})
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'ok': False, 'error': str(e)}), 500
+    else:
+        return jsonify({"error": "Укажи группу или пользователя"}), 400
 
-@app.route('/poll')
-def poll() -> Response:
-    uid = session['uid']
-    oid = request.args.get('u', type=int)
-    gid = request.args.get('g', type=int)
-    
-    try:
-        me = db.session.get(User, uid)
-        if me: me.last_seen = time.time(); db.session.commit()
-            
-        if gid:
-            msgs = Message.query.filter_by(group_id=gid).order_by(Message.id.desc()).limit(100).all()
-        elif oid:
-            Message.query.filter_by(sender_id=oid, receiver_id=uid, read_at=0).update({'read_at': time.time()})
-            db.session.commit()
-            msgs = Message.query.filter(
-                or_(
-                    and_(Message.sender_id == uid, Message.receiver_id == oid),
-                    and_(Message.sender_id == oid, Message.receiver_id == uid)
-                )
-            ).order_by(Message.id.desc()).limit(100).all()
-        else:
-            return jsonify({'ok': True, 'messages': []})
-            
-        msgs.reverse()
-        return jsonify({'ok': True, 'messages': [serialize_msg(m) for m in msgs]})
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'ok': False, 'error': str(e)}), 500
+    messages = query.order_by(Message.id.desc()).limit(100).all()
+    messages.reverse()
+    return jsonify([serialize_message(m) for m in messages])
 
-@app.route('/api/conversations')
-def api_convs() -> Response:
-    me = db.session.get(User, session['uid'])
-    if not me: return jsonify({'ok': False}), 401
-    return jsonify({'ok': True, 'convs': _build_convs(me)})
 
-@app.route('/upload', methods=['POST'])
-def upload() -> Response:
-    f = request.files.get('file')
-    if not f: return jsonify({'ok': False}), 400
-    try:
-        saved = f"{int(time.time())}_{secure_filename(f.filename)}"
-        f.save(os.path.join(app.config['UPLOAD_FOLDER'], saved))
-        return jsonify({'ok': True, 'url': url_for('uploaded_file', fn=saved)})
-    except Exception as e:
-        return jsonify({'ok': False, 'error': str(e)}), 500
+@app.post("/api/messages")
+@login_required
+def send_message():
+    data = request.get_json(silent=True) or {}
+    content = str(data.get("content", "")).strip()
+    group_id = data.get("group_id")
+    peer_id = data.get("user_id")
 
-@app.route('/uploads/<path:fn>')
-def uploaded_file(fn: str) -> Response:
-    return send_from_directory(os.path.abspath(app.config['UPLOAD_FOLDER']), fn)
+    if not content or len(content) > 2000:
+        return jsonify({"error": "Сообщение должно содержать 1–2000 символов"}), 400
 
-# ДЛЯ ЧАТОВ КЛАССА CHAT (ВНУТРЕННИЙ)
-class Chat(db.Model):
-    __tablename__ = 'chat'
-    id = db.Column(db.Integer, primary_key=True)
-    user1_id = db.Column(db.Integer, nullable=False)
-    user2_id = db.Column(db.Integer, nullable=False)
-    updated_at = db.Column(db.Float, default=0.0)
+    user = current_user()
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=int(os.environ.get('PORT', 5000)), threaded=True)
+    if group_id:
+        try:
+            group_id = int(group_id)
+        except (ValueError, TypeError):
+            return jsonify({"error": "Неверная группа"}), 400
+
+        membership = Membership.query.filter_by(
+            group_id=group_id, user_id=user.id
+        ).first()
+
+        if not membership:
+            return jsonify({"error": "Ты не участник группы"}), 403
+
+        message = Message(
+            sender_id=user.id,
+            group_id=group_id,
+            content=content
+        )
+
+    elif peer_id:
+        try:
+            peer_id = int(peer_id)
+        except (ValueError, TypeError):
+            return jsonify({"error": "Неверный пользователь"}), 400
+
+        if peer_id == user.id or not db.session.get(User, peer_id):
+            return jsonify({"error": "Пользователь не найден"}), 404
+
+        message = Message(
+            sender_id=user.id,
+            receiver_id=peer_id,
+            content=content
+        )
+    else:
+        return jsonify({"error": "Не указан получатель"}), 400
+
+    db.session.add(message)
+    db.session.commit()
+
+    return jsonify(serialize_message(message))
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
