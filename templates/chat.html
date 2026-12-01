@@ -1,373 +1,197 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="csrf-token" content="{{ csrf_token }}">
-<title>FishChat</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#071522;color:#eaf5fc;font-family:Inter,sans-serif;height:100vh;overflow:hidden}
-button,input{font:inherit}
-button{cursor:pointer}
-.app{display:flex;height:100vh}
-.sidebar{width:340px;min-width:280px;background:#0b1e2c;border-right:1px solid #19384b;display:flex;flex-direction:column}
-.brand{padding:23px 22px;border-bottom:1px solid #19384b;display:flex;align-items:center;gap:12px}
-.brand-icon{font-size:31px}
-.brand h1{font-size:21px;margin:0}
-.brand small{display:block;color:#58c6ce;font-size:10px;letter-spacing:2px;margin-top:4px}
-.me{padding:17px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #19384b}
-.avatar{width:42px;height:42px;border-radius:15px;background:linear-gradient(140deg,#08b6b4,#1676bd);display:grid;place-items:center;font-weight:800;color:white;flex-shrink:0}
-.me-name{font-size:14px;font-weight:700}
-.me-status{font-size:11px;color:#59c8a9;margin-top:5px}
-.logout{margin-left:auto;background:#172e3e;border:1px solid #29465a;color:#9db9c9;padding:9px 11px;border-radius:10px}
-.search{padding:16px 17px 8px}
-.search input{width:100%;padding:12px 14px;background:#102b3c;border:1px solid #23465b;border-radius:12px;color:white;outline:none}
-.search input:focus,.composer input:focus{border-color:#16b9bf}
-.section{padding:15px 20px 8px;display:flex;align-items:center;justify-content:space-between;color:#6f96aa;font-size:11px;font-weight:800;letter-spacing:1.5px}
-.section button{border:0;background:#123e50;color:#63d6d4;border-radius:8px;padding:6px 10px}
-.items{overflow-y:auto;padding:0 10px}
-.item{display:flex;align-items:center;gap:12px;padding:12px;border-radius:13px;cursor:pointer;margin-bottom:3px}
-.item:hover,.item.active{background:#15374a}
-.item .avatar{width:40px;height:40px;border-radius:13px}
-.item-title{font-size:13px;font-weight:700}
-.item-sub{font-size:11px;color:#7799aa;margin-top:5px}
-.empty{padding:15px;color:#7799aa;font-size:12px}
-.main{flex:1;display:flex;flex-direction:column;min-width:0;background:radial-gradient(ellipse at 50% 0%,#102c40 0,transparent 55%),#091a28}
-.topbar{height:78px;flex-shrink:0;border-bottom:1px solid #1b3b50;display:flex;align-items:center;padding:0 26px;gap:13px}
-.topbar .avatar{width:43px;height:43px}
-.chat-title{font-size:15px;font-weight:800}
-.chat-sub{font-size:11px;color:#7fa6ba;margin-top:5px}
-.messages{flex:1;overflow-y:auto;padding:25px 5%;display:flex;flex-direction:column;gap:12px}
-.welcome{margin:auto;text-align:center;max-width:400px;color:#82a7b9}
-.welcome .big{font-size:70px}
-.welcome h2{color:#e8f6ff}
-.welcome p{line-height:1.7;font-size:13px}
-.bubble{max-width:min(75%,580px);padding:12px 15px;border-radius:16px;background:#153449;border:1px solid #254b61;align-self:flex-start;overflow-wrap:anywhere}
-.bubble.mine{align-self:flex-end;background:linear-gradient(130deg,#087d91,#126ca6);border:0}
-.sender{font-size:11px;color:#75d9dc;font-weight:800;margin-bottom:6px}
-.content{font-size:14px;line-height:1.5;white-space:pre-wrap}
-.time{font-size:10px;color:#a0c0d0;text-align:right;margin-top:6px}
-.composer{padding:17px 5%;border-top:1px solid #1b3b50;display:flex;gap:10px}
-.composer input{flex:1;min-width:0;background:#102b3c;border:1px solid #23465b;border-radius:14px;padding:15px;color:white;outline:none}
-.send{border:0;border-radius:13px;padding:0 23px;background:linear-gradient(110deg,#08aeb3,#147cc1);color:white;font-weight:800}
-.send:disabled{opacity:.5;cursor:not-allowed}
-.modal-bg{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:20px;z-index:5}
-.modal{width:100%;max-width:420px;background:#102b3c;border:1px solid #2b5369;border-radius:20px;padding:24px;box-shadow:0 20px 80px #0009}
-.modal h2{margin-top:0}
-.modal input{width:100%;margin:8px 0;padding:13px;background:#071c2b;color:white;border:1px solid #31536a;border-radius:10px;outline:none}
-.modal-actions{display:flex;gap:9px;margin-top:15px}
-.primary,.secondary{padding:12px;border:0;border-radius:10px;font-weight:700}
-.primary{background:#0baeb4;color:white;flex:1}
-.secondary{background:#1b3a4d;color:#b8d1df}
-.results{max-height:240px;overflow:auto}
-.result{padding:12px;border-bottom:1px solid #25465a;cursor:pointer;font-size:13px}
-.result:hover{background:#1a4054}
-.members{margin-top:15px;max-height:230px;overflow:auto}
-.member{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid #24475b;font-size:12px}
-.member button{margin-left:auto;background:#21465b;color:#d9f5ff;border:0;border-radius:7px;padding:7px;font-size:11px}
-@media(max-width:700px){
- .sidebar{width:100%;min-width:0}
- .main{display:none}
- body.chat-open .sidebar{display:none}
- body.chat-open .main{display:flex;width:100%}
- .topbar{height:68px;padding:0 15px}
- .messages{padding:18px 13px}
- .composer{padding:12px}
- .bubble{max-width:88%}
-}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Едалем Web</title>
+    <script src="https://socket.io"></script>
+    <style>
+        :root {
+            --bg-sidebar: #ffffff;
+            --bg-chat: #e4e9f0;
+            --bg-header: #ffffff;
+            --bg-input: #ffffff;
+            --bg-hover: #f4f4f5;
+            --bg-active: #3390ec;
+            --msg-in: #ffffff;
+            --msg-out: #eeffde;
+            --text-primary: #000000;
+            --text-secondary: #707579;
+            --border-color: #dfe1e5;
+            --accent: #3390ec;
+            --check-color: #4fae4e;
+        }
+        body.dark {
+            --bg-sidebar: #212121;
+            --bg-chat: #0f0f0f;
+            --bg-header: #212121;
+            --bg-input: #212121;
+            --bg-hover: #2c2c2c;
+            --bg-active: #8774e1;
+            --msg-in: #212121;
+            --msg-out: #8774e1;
+            --text-primary: #ffffff;
+            --text-secondary: #aaaaaa;
+            --border-color: #181818;
+            --accent: #8774e1;
+            --check-color: #ffffff;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { display: flex; height: 100vh; overflow: hidden; background: var(--bg-chat); color: var(--text-primary); }
+
+        /* Левая колонка */
+        .sidebar { width: 340px; background: var(--bg-sidebar); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; position: relative; }
+        .sidebar-header { padding: 10px 14px; display: flex; align-items: center; gap: 12px; }
+        .icon-btn {
+            width: 40px; height: 40px; border-radius: 50%; border: none; background: transparent;
+            color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center;
+            font-size: 20px; transition: background 0.15s;
+        }
+        .icon-btn:hover { background: var(--bg-hover); }
+        .search-box {
+            flex: 1; background: var(--bg-hover); border-radius: 22px; padding: 9px 16px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .search-box input {
+            border: none; background: transparent; outline: none; width: 100%; font-size: 14px; color: var(--text-primary);
+        }
+
+        /* Выпадающее меню бургера */
+        .dropdown-menu {
+            position: absolute; top: 56px; left: 14px; width: 240px; background: var(--bg-sidebar);
+            border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.18); padding: 6px; z-index: 100;
+            display: none; border: 1px solid var(--border-color);
+        }
+        .dropdown-menu.open { display: block; }
+        .menu-item {
+            padding: 10px 14px; border-radius: 8px; display: flex; align-items: center; gap: 12px;
+            cursor: pointer; font-size: 14px; color: var(--text-primary); text-decoration: none;
+        }
+        .menu-item:hover { background: var(--bg-hover); }
+
+        /* Список чатов */
+        .chat-list { flex: 1; overflow-y: auto; padding: 6px; }
+        .chat-item {
+            display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 12px;
+            cursor: pointer; transition: background 0.1s; margin-bottom: 2px;
+        }
+        .chat-item:hover { background: var(--bg-hover); }
+        .chat-item.active { background: var(--bg-active); color: #fff; }
+        .chat-item.active .chat-sub, .chat-item.active .chat-time { color: rgba(255,255,255,0.85); }
+        .avatar {
+            width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center;
+            justify-content: center; color: #fff; font-weight: 600; font-size: 19px; flex-shrink: 0; position: relative;
+        }
+        .online-dot {
+            width: 12px; height: 12px; background: #4fae4e; border: 2px solid var(--bg-sidebar);
+            border-radius: 50%; position: absolute; bottom: 1px; right: 1px;
+        }
+        .chat-info { flex: 1; min-width: 0; }
+        .chat-top { display: flex; justify-content: space-between; margin-bottom: 4px; }
+        .chat-name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-time { font-size: 12px; color: var(--text-secondary); }
+        .chat-sub { font-size: 14px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* Правая колонка (чат) */
+        .main-chat {
+            flex: 1; display: flex; flex-direction: column; position: relative;
+            background-image: radial-gradient(rgba(0,0,0,0.06) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .chat-header {
+            height: 58px; background: var(--bg-header); border-bottom: 1px solid var(--border-color);
+            padding: 0 18px; display: flex; align-items: center; justify-content: space-between; z-index: 10;
+        }
+        .header-left { display: flex; align-items: center; gap: 12px; }
+        .header-title { font-weight: 600; font-size: 16px; }
+        .header-status { font-size: 13px; color: var(--accent); }
+        .header-actions { display: flex; gap: 6px; }
+
+        /* Сообщения */
+        .messages-area {
+            flex: 1; overflow-y: auto; padding: 20px 12%; display: flex; flex-direction: column; gap: 8px;
+        }
+        .msg-row { display: flex; flex-direction: column; max-width: 68%; }
+        .msg-row.in { align-self: flex-start; }
+        .msg-row.out { align-self: flex-end; }
+        .msg-bubble {
+            padding: 8px 12px; border-radius: 14px; position: relative;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1); word-wrap: break-word; line-height: 1.4; font-size: 15px;
+        }
+        .msg-row.in .msg-bubble { background: var(--msg-in); border-bottom-left-radius: 4px; }
+        .msg-row.out .msg-bubble { background: var(--msg-out); border-bottom-right-radius: 4px; }
+        body.dark .msg-row.out .msg-bubble { color: #fff; }
+        .msg-sender { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+        .msg-meta {
+            display: inline-flex; align-items: center; gap: 4px; float: right;
+            margin-left: 10px; margin-top: 4px; font-size: 11px; color: var(--text-secondary);
+        }
+        body.dark .msg-row.out .msg-meta { color: rgba(255,255,255,0.75); }
+        .checks { color: var(--check-color); font-weight: bold; }
+
+        /* Нижняя панель ввода */
+        .input-wrapper { padding: 10px 12% 16px; display: flex; align-items: flex-end; gap: 10px; position: relative; }
+        .input-box {
+            flex: 1; background: var(--bg-input); border-radius: 16px; padding: 6px 12px;
+            display: flex; align-items: center; gap: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        }
+        .input-box input {
+            flex: 1; border: none; background: transparent; outline: none; font-size: 15px;
+            padding: 8px 4px; color: var(--text-primary);
+        }
+        .send-btn {
+            width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: #fff;
+            border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.15); transition: transform 0.1s; flex-shrink: 0;
+        }
+        .send-btn:active { transform: scale(0.94); }
+        .send-btn svg { width: 22px; height: 22px; fill: #fff; transform: translateX(1px); }
+
+        /* Панель эмодзи */
+        .emoji-picker {
+            position: absolute; bottom: 72px; left: 12%; background: var(--bg-sidebar);
+            border: 1px solid var(--border-color); border-radius: 14px; padding: 10px;
+            display: none; grid-template-columns: repeat(7, 1fr); gap: 6px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.15); z-index: 50;
+        }
+        .emoji-picker.open { display: grid; }
+        .emoji-btn { font-size: 22px; cursor: pointer; padding: 4px; border-radius: 6px; text-align: center; }
+        .emoji-btn:hover { background: var(--bg-hover); }
+
+        @media (max-width: 768px) {
+            .sidebar { width: 82px; }
+            .chat-info, .search-box { display: none; }
+            .messages-area, .input-wrapper { padding-left: 12px; padding-right: 12px; }
+        }
+    </style>
 </head>
 <body>
-<div class="app">
- <aside class="sidebar">
-  <div class="brand">
-   <div class="brand-icon">🎣</div>
-   <div><h1>FishChat</h1><small>FISHING COMMUNITY</small></div>
-  </div>
 
-  <div class="me">
-   <div class="avatar" id="myAvatar">F</div>
-   <div><div class="me-name" id="myName">Рыбак</div><div class="me-status">● В сети</div></div>
-   <button class="logout" onclick="logout()">Выйти</button>
-  </div>
+    <!-- Левая панель -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <button class="icon-btn" id="menuBtn" title="Меню">☰</button>
+            <div class="search-box">
+                <span>🔍</span>
+                <input type="text" id="searchInput" placeholder="Поиск">
+            </div>
+        </div>
 
-  <div class="search">
-   <input id="search" placeholder="⌕  Найти рыбака или группу..." oninput="searchAll()">
-  </div>
+        <!-- Выпадающее меню Telegram -->
+        <div class="dropdown-menu" id="dropdownMenu">
+            <div class="menu-item" onclick="switchChat('saved', 'Избранное', '#3390ec')">🔖 Избранное</div>
+            <div class="menu-item" onclick="toggleTheme()">🌙 Ночной режим</div>
+            <div class="menu-item" onclick="alert('Настройки профиля: {{ username }}')">⚙️ Настройки</div>
+            <a href="/logout" class="menu-item" style="color: #e53935;">🚪 Выйти ({{ username }})</a>
+        </div>
 
-  <div class="section">МОИ ЧАТЫ</div>
-  <div class="items" id="myChats">
-   <div class="empty">Найди рыбака через поиск</div>
-  </div>
-
-  <div class="section">
-   <span>СООБЩЕСТВА</span>
-   <button onclick="openCreate()">+ Создать</button>
-  </div>
-  <div class="items" id="myGroups">
-   <div class="empty">Найди группу или создай свою</div>
-  </div>
- </aside>
-
- <main class="main">
-  <header class="topbar">
-   <button class="secondary" onclick="backToList()" style="display:none" id="backButton">←</button>
-   <div class="avatar" id="chatAvatar">🎣</div>
-   <div><div class="chat-title" id="chatTitle">Добро пожаловать в FishChat</div>
-   <div class="chat-sub" id="chatSub">Выбери собеседника или группу</div></div>
-   <button class="secondary" id="infoButton" style="margin-left:auto;display:none" onclick="showGroupInfo()">Участники</button>
-  </header>
-
-  <section class="messages" id="messages">
-   <div class="welcome">
-    <div class="big">🌊</div>
-    <h2>Твоя рыбацкая сеть</h2>
-    <p>Общайся с рыбаками, создавай сообщества, обсуждай снасти и делись своими историями об улове.</p>
-    <p>Выбери чат слева, чтобы начать!</p>
-   </div>
-  </section>
-
-  <form class="composer" id="messageForm">
-   <input id="messageInput" maxlength="2000" placeholder="Напиши сообщение..." autocomplete="off" disabled>
-   <button class="send" id="sendButton" disabled>➤</button>
-  </form>
- </main>
-</div>
-
-<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
- <div class="modal" id="modal"></div>
-</div>
-
-<script>
-const csrf=document.querySelector('meta[name="csrf-token"]').content;
-const apiHeaders={'Content-Type':'application/json','X-CSRF-Token':csrf};
-
-let me=null;
-let active=null;
-let searchTimer=null;
-let pollTimer=null;
-let lastMessageId=0;
-
-async function api(url,options={}){
- const response=await fetch(url,{
-  ...options,
-  headers:{...(options.headers||{}),...(options.method&&options.method!=='GET'?{'X-CSRF-Token':csrf}:{})}
- });
- let data={};
- try{data=await response.json()}catch{}
- if(!response.ok)throw new Error(data.error||'Ошибка запроса');
- return data;
-}
-
-function el(tag,cls,text){
- const node=document.createElement(tag);
- if(cls)node.className=cls;
- if(text!==undefined)node.textContent=text;
- return node;
-}
-
-async function init(){
- try{
-  me=await api('/api/me');
-  document.getElementById('myName').textContent=me.username;
-  document.getElementById('myAvatar').textContent=me.username[0].toUpperCase();
- }catch(e){location.href='/login';return}
-}
-
-function openChat(type,id,name,extra=''){
- active={type,id,name};
- lastMessageId=0;
- document.body.classList.add('chat-open');
- document.getElementById('chatTitle').textContent=name;
- document.getElementById('chatSub').textContent=type==='group'?'Групповое сообщество':'Личный диалог';
- document.getElementById('chatAvatar').textContent=type==='group'?'🌊':name[0].toUpperCase();
- document.getElementById('messageInput').disabled=false;
- document.getElementById('sendButton').disabled=false;
- document.getElementById('infoButton').style.display=type==='group'?'block':'none';
- document.getElementById('backButton').style.display='block';
- document.getElementById('messages').replaceChildren();
- loadMessages();
- clearInterval(pollTimer);
- pollTimer=setInterval(loadMessages,4000);
-}
-
-function backToList(){
- document.body.classList.remove('chat-open');
-}
-function chatParams(){
- return active.type==='group'?'group_id='+active.id:'user_id='+active.id;
-}
-
-async function loadMessages(){
- if(!active)return;
- try{
-  const data=await api('/api/messages?'+chatParams());
-  const box=document.getElementById('messages');
-  const currentLast=data.length?data[data.length-1].id:0;
-  if(currentLast===lastMessageId)return;
-  const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<120;
-  box.replaceChildren();
-  if(!data.length){
-   box.append(el('div','welcome','Пока сообщений нет. Начни разговор!'));
-  }
-  data.forEach(m=>{
-   const bubble=el('div','bubble'+(m.sender_id===me.id?' mine':''));
-   if(active.type==='group'&&m.sender_id!==me.id)bubble.append(el('div','sender',m.sender));
-   bubble.append(el('div','content',m.content));
-   bubble.append(el('div','time',m.time||m.created_at));
-   box.append(bubble);
-  });
-  lastMessageId=currentLast;
-  if(nearBottom||lastMessageId===currentLast)box.scrollTop=box.scrollHeight;
- }catch(e){console.error(e)}
-}
-
-document.getElementById('messageForm').addEventListener('submit',async e=>{
- e.preventDefault();
- if(!active)return;
- const input=document.getElementById('messageInput');
- const content=input.value.trim();
- if(!content)return;
- const body={content};
- if(active.type==='group')body.group_id=active.id;
- else body.user_id=active.id;
- try{
-  await api('/api/messages',{method:'POST',headers:apiHeaders,body:JSON.stringify(body)});
-  input.value='';
-  await loadMessages();
-  document.getElementById('messages').scrollTop=99999999;
- }catch(err){alert(err.message)}
-});
-
-async function searchAll(){
- clearTimeout(searchTimer);
- searchTimer=setTimeout(async()=>{
-  const q=document.getElementById('search').value.trim();
-  const chats=document.getElementById('myChats');
-  const groups=document.getElementById('myGroups');
-  chats.replaceChildren();
-  groups.replaceChildren();
-  if(!q){
-   chats.append(el('div','empty','Введи имя рыбака для поиска'));
-   groups.append(el('div','empty','Введи название группы для поиска'));
-   return;
-  }
-  try{
-   const [users,foundGroups]=await Promise.all([
-    api('/api/users?q='+encodeURIComponent(q)),
-    api('/api/groups?q='+encodeURIComponent(q))
-   ]);
-   if(!users.length)chats.append(el('div','empty','Рыбаки не найдены'));
-   users.forEach(u=>{
-    const item=el('div','item');
-    item.append(el('div','avatar',u.username[0].toUpperCase()));
-    const info=el('div');
-    info.append(el('div','item-title',u.username));
-    info.append(el('div','item-sub','Открыть личный чат'));
-    item.append(info);
-    item.onclick=()=>openChat('user',u.id,u.username);
-    chats.append(item);
-   });
-   if(!foundGroups.length)groups.append(el('div','empty','Группы не найдены'));
-   foundGroups.forEach(g=>{
-    const item=el('div','item');
-    item.append(el('div','avatar','🌊'));
-    const info=el('div');
-    info.append(el('div','item-title',g.name));
-    info.append(el('div','item-sub',g.members+' участников'));
-    item.append(info);
-    item.onclick=async()=>{
-     if(!g.joined){
-      if(!confirm('Вступить в группу '+g.name+'?'))return;
-      try{await api('/api/groups/'+g.id+'/join',{method:'POST'})}
-      catch(e){alert(e.message);return}
-     }
-     openChat('group',g.id,g.name);
-    };
-    groups.append(item);
-   });
-  }catch(e){console.error(e)}
- },250);
-}
-
-function openCreate(){
- document.getElementById('modal').replaceChildren();
- const title=el('h2','','🌊 Новая группа');
- const name=el('input');name.placeholder='Название сообщества';name.maxLength=60;
- const desc=el('input');desc.placeholder='Описание группы';desc.maxLength=250;
- const actions=el('div','modal-actions');
- const cancel=el('button','secondary','Отмена');cancel.onclick=closeModal;
- const create=el('button','primary','Создать группу');
- create.onclick=async()=>{
-  try{
-   const g=await api('/api/groups',{method:'POST',headers:apiHeaders,body:JSON.stringify({name:name.value,description:desc.value})});
-   closeModal();openChat('group',g.id,g.name);searchAll();
-  }catch(e){alert(e.message)}
- };
- actions.append(cancel,create);
- document.getElementById('modal').append(title,name,desc,actions);
- document.getElementById('modalBg').style.display='flex';
-}
-
-async function showGroupInfo(){
- if(!active||active.type!=='group')return;
- try{
-  const g=await api('/api/groups/'+active.id);
-  const modal=document.getElementById('modal');
-  modal.replaceChildren();
-  modal.append(el('h2','','👥 '+g.name));
-  modal.append(el('p','','Участников: '+g.members.length));
-  if(g.description)modal.append(el('p','item-sub',g.description));
-  const list=el('div','members');
-  g.members.forEach(m=>{
-   const row=el('div','member');
-   row.append(el('span','',m.username+' · '+(m.role==='owner'?'создатель':m.role==='admin'?'админ':'участник')));
-   if(g.my_role==='owner'&&m.id!==g.owner_id){
-    const button=el('button','',m.role==='admin'?'Снять админа':'Назначить админом');
-    button.onclick=async()=>{
-     const action=m.role==='admin'?'demote':'promote';
-     try{
-      await api('/api/groups/'+g.id+'/admins/'+m.id,{
-       method:'POST',headers:apiHeaders,body:JSON.stringify({action})
-      });
-      showGroupInfo();
-     }catch(e){alert(e.message)}
-    };
-    row.append(button);
-   }
-   if((g.my_role==='owner'||g.my_role==='admin')&&m.id!==g.owner_id){
-    const remove=el('button','','Удалить');
-    remove.onclick=async()=>{
-     if(!confirm('Удалить '+m.username+' из группы?'))return;
-     try{
-      await api('/api/groups/'+g.id+'/members/'+m.id+'/remove',{method:'POST'});
-      showGroupInfo();
-     }catch(e){alert(e.message)}
-    };
-    row.append(remove);
-   }
-   list.append(row);
-  });
-  modal.append(list);
-  const actions=el('div','modal-actions');
-  const close=el('button','secondary','Закрыть');close.onclick=closeModal;
-  actions.append(close);modal.append(actions);
-  document.getElementById('modalBg').style.display='flex';
- }catch(e){alert(e.message)}
-}
-
-function closeModal(){document.getElementById('modalBg').style.display='none'}
-
-async function logout(){
- try{
-  await api('/logout',{method:'POST'});
-  location.href='/login';
- }catch(e){alert(e.message)}
-}
-
-init();
-</script>
-</body>
-</html>
+        <!-- Список диалогов -->
+        <div class="chat-list" id="chatList">
+            <div class="chat-item active" data-room="general" onclick="switchChat('general', 'Общий чат Едалем', '#3390ec')">
+                <div class="avatar" style="background: #3390ec;">Е</div>
+                <div class="chat-info">
+                    <div class="chat-top">
+                        <span class="chat-name">Общий чат Едалем</span>
+                        <span class="chat-time" id="time-general">12:00</span>
+                    </div>
+                    <div class="chat-sub" id="preview-general">Добро пожаловать в мессенджер! 👋</div>
