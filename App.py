@@ -1,13 +1,19 @@
+import eventlet
+
+eventlet.monkey_patch()
+
 from datetime import datetime
+import os
 from flask import Flask, redirect, render_template, request, session, url_for
 from flask_socketio import SocketIO, emit, join_room
 
 app = Flask(__name__, template_folder='.')
-app.config['SECRET_KEY'] = 'edalem-telegram-clone-secret-2026'
+app.config['SECRET_KEY'] = os.environ.get(
+    'SECRET_KEY', 'edalem-telegram-clone-secret-2026'
+)
 socketio = SocketIO(app, cors_allowed_origins='*', async_mode='eventlet')
 
-# Хранилище пользователей и сообщений в памяти
-users = {}  # username: {'color': str, 'online': bool}
+users = {}
 messages = {
     'general': [
         {
@@ -129,4 +135,6 @@ def handle_typing(data):
 
 
 if __name__ == '__main__':
-    socketio.run(app, host='0.0.0.0', port=5000, debug=True)
+    port = int(os.environ.get('PORT', 5000))
+    socketio.run(app, host='0.0.0.0', port=port)
+
