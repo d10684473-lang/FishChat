@@ -3,95 +3,94 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FishChat — Вход</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<title>FishChat — вход</title>
 <style>
-*{box-sizing:border-box}
-body{
- margin:0;min-height:100vh;font-family:Inter,sans-serif;color:#eaf8ff;
- background:radial-gradient(ellipse at 15% 10%,#12647b 0,transparent 38%),
- radial-gradient(ellipse at 90% 90%,#123b61 0,transparent 40%),#061522;
- display:flex;align-items:center;justify-content:center;padding:20px;
-}
-.card{
- width:100%;max-width:440px;padding:38px;
- background:rgba(11,34,52,.88);border:1px solid #24536a;
- border-radius:28px;box-shadow:0 25px 80px #0008;backdrop-filter:blur(18px);
-}
-.logo{font-size:42px;text-align:center}
-h1{text-align:center;font-size:30px;margin:12px 0 7px}
-.sub{text-align:center;color:#8eafc2;font-size:14px;margin-bottom:28px}
-.tabs{display:flex;background:#071c2c;padding:5px;border-radius:13px;margin-bottom:22px}
-.tabs button{
- flex:1;border:0;padding:12px;border-radius:10px;background:transparent;
- color:#8eafc2;font-weight:700;cursor:pointer
-}
-.tabs button.active{background:#13a9b5;color:white}
-label{display:block;font-size:13px;color:#a8c7d7;margin:16px 0 8px}
-input{
- width:100%;padding:15px;border-radius:12px;border:1px solid #28516a;
- background:#071c2c;color:white;font-size:15px;outline:none
-}
-input:focus{border-color:#16c5c5;box-shadow:0 0 0 3px #16c5c522}
-.submit{
- width:100%;margin-top:24px;padding:15px;border:0;border-radius:12px;
- background:linear-gradient(100deg,#08a6ad,#167bd0);color:white;
- font-size:15px;font-weight:800;cursor:pointer;transition:.2s
-}
-.submit:hover{filter:brightness(1.13);transform:translateY(-1px)}
-.error{
- background:#542b35;border:1px solid #a64d5b;color:#ffc4cc;
- padding:12px;border-radius:10px;font-size:13px;margin-bottom:16px
-}
-.footer{text-align:center;color:#64869b;font-size:12px;margin-top:25px}
-.fish{text-align:center;color:#51cbd0;font-size:12px;letter-spacing:3px;margin-top:8px}
+:root{--bg:#07141b;--panel:#0f2430;--line:#1d3a49;--text:#e8f4f6;--muted:#7fa0ad;--accent:#2fd0c4;--accent2:#14958d;--bad:#ff6b6b;--ok:#4ade80}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;display:grid;place-items:center;padding:16px;background:radial-gradient(900px 500px at 15% 0,#0e3a45 0,transparent 60%),radial-gradient(700px 500px at 100% 100%,#0b2f3a 0,transparent 55%),var(--bg);color:var(--text);font:16px/1.4 "Segoe UI",system-ui,-apple-system,sans-serif}
+.card{width:100%;max-width:400px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:32px 28px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.logo{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#1c7fa8);display:grid;place-items:center;font-size:36px;margin:0 auto 14px}
+h1{text-align:center;font-size:26px;font-weight:700}
+.sub{text-align:center;color:var(--muted);margin:4px 0 24px;font-size:14px}
+label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+input{width:100%;padding:13px 14px;background:#0a1b24;border:1.5px solid var(--line);border-radius:12px;color:var(--text);font-size:16px;outline:none;transition:border-color .15s}
+input:focus{border-color:var(--accent)}
+input.ok{border-color:var(--ok)}input.bad{border-color:var(--bad)}
+.hint{min-height:20px;font-size:13px;margin-top:6px;color:var(--muted)}
+.hint.ok{color:var(--ok)}.hint.bad{color:var(--bad)}
+.row{display:flex;gap:10px;margin-top:20px}
+button{flex:1;padding:14px;border-radius:12px;border:0;font-size:16px;font-weight:600;cursor:pointer;transition:transform .08s,filter .15s}
+button:active{transform:scale(.97)}button:disabled{opacity:.6;cursor:wait}
+#login{background:var(--accent);color:#04201f}
+#reg{background:transparent;color:var(--accent);border:1.5px solid var(--accent2)}
+button:hover{filter:brightness(1.1)}
+.err{min-height:20px;margin-top:14px;text-align:center;color:var(--bad);font-size:14px}
 </style>
 </head>
 <body>
-<div class="card">
- <div class="logo">🎣</div>
- <h1>FishChat</h1>
- <div class="sub">Твоя рыбацкая сеть общения</div>
+<main class="card">
+  <div class="logo">🐟</div>
+  <h1>FishChat</h1>
+  <p class="sub">Войдите или создайте аккаунт</p>
 
- <div class="tabs">
-  <button id="loginTab" class="active" onclick="showForm('login')">Вход</button>
-  <button id="registerTab" onclick="showForm('register')">Регистрация</button>
- </div>
+  <label for="u">Юзернейм</label>
+  <input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="например, fish_king" maxlength="21">
+  <div id="uh" class="hint">3–20 символов: a-z, 0-9 и _</div>
 
- {% if error %}
- <div class="error">{{ error }}</div>
- {% endif %}
+  <label for="n">Имя <span style="opacity:.7">(при регистрации)</span></label>
+  <input id="n" autocomplete="name" placeholder="Как вас зовут" maxlength="40">
 
- <form id="loginForm" method="POST" action="/login">
-  <label>Логин</label>
-  <input name="username" placeholder="Твой логин" minlength="3" maxlength="24" required autocomplete="username">
-  <label>Пароль</label>
-  <input name="password" type="password" placeholder="Твой пароль" required autocomplete="current-password">
-  <button class="submit">Войти в FishChat →</button>
- </form>
+  <label for="p">Пароль</label>
+  <input id="p" type="password" autocomplete="current-password" placeholder="Минимум 4 символа">
 
- <form id="registerForm" method="POST" action="/register" style="display:none">
-  <label>Придумай логин</label>
-  <input name="username" placeholder="Например, fisher_01" minlength="3" maxlength="24" required autocomplete="username">
-  <label>Придумай пароль</label>
-  <input name="password" type="password" placeholder="Минимум 8 символов" minlength="8" maxlength="128" required autocomplete="new-password">
-  <button class="submit">Создать аккаунт →</button>
- </form>
-
- <div class="footer">Общайся · Делись уловом · Находи рыбаков</div>
- <div class="fish">FISHCHAT COMMUNITY</div>
-</div>
+  <div class="row">
+    <button id="login">Войти</button>
+    <button id="reg">Зарегистрироваться</button>
+  </div>
+  <div id="err" class="err"></div>
+</main>
 
 <script>
-function showForm(type){
- const login=type==='login';
- document.getElementById('loginForm').style.display=login?'block':'none';
- document.getElementById('registerForm').style.display=login?'none':'block';
- document.getElementById('loginTab').classList.toggle('active',login);
- document.getElementById('registerTab').classList.toggle('active',!login);
+const $ = id => document.getElementById(id);
+const u = $('u'), uh = $('uh'), err = $('err');
+let timer, seq = 0;
+
+const norm = v => v.trim().toLowerCase().replace(/^@/, '');
+const post = (url, body) => fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}).then(async r => ({ok:r.ok, data:await r.json()}));
+
+function setHint(cls, text){ uh.className = 'hint ' + cls; uh.textContent = text; u.className = cls; }
+
+u.addEventListener('input', () => {
+  clearTimeout(timer); err.textContent = '';
+  const v = norm(u.value);
+  if (!v) return setHint('', '3–20 символов: a-z, 0-9 и _');
+  if (!/^[a-z0-9_]{3,20}$/.test(v)) return setHint('bad', 'Только a-z, 0-9 и _, от 3 до 20 символов');
+  setHint('', 'Проверяем…');
+  const my = ++seq;
+  timer = setTimeout(async () => {
+    try {
+      const {data} = await post('/api/check', {username: v});
+      if (my !== seq) return;
+      if (data.status === 'taken') setHint('bad', '@' + v + ' — занято');
+      else if (data.status === 'free') setHint('ok', '@' + v + ' — свободно');
+    } catch(e) { setHint('', ''); }
+  }, 150);
+});
+
+async function submit(kind){
+  err.textContent = '';
+  const body = {username: norm(u.value), name: $('n').value, password: $('p').value};
+  if (!body.username || !body.password) { err.textContent = 'Введите юзернейм и пароль'; return; }
+  document.querySelectorAll('button').forEach(b => b.disabled = true);
+  try {
+    const {ok, data} = await post('/api/' + kind, body);
+    if (ok) location.href = '/chat'; else err.textContent = data.error || 'Ошибка';
+  } catch(e) { err.textContent = 'Нет связи с сервером. Попробуйте ещё раз.'; }
+  document.querySelectorAll('button').forEach(b => b.disabled = false);
 }
-{% if error %}
-{% endif %}
+$('login').onclick = () => submit('login');
+$('reg').onclick = () => submit('register');
+document.addEventListener('keydown', e => { if (e.key === 'Enter') submit('login'); });
 </script>
 </body>
 </html>
